@@ -1,5 +1,7 @@
 # AmisBanget
 
+Initial AmisBanget application
+
 Aplikasi e-commerce ikan predator berbasis Laravel 12, Blade, Tailwind CSS 4, dan MySQL. Antarmuka AmisBanget memakai nuansa hutan dan perairan sungai Amazon.
 
 ## Fitur
