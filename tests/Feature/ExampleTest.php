@@ -1,0 +1,372 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Models\Category;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\StoreSetting;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class ExampleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
+    public function test_root_shows_login_and_catalog_requires_authentication(): void
+    {
+        $this->get('/')->assertOk()->assertSee('Masuk ke akunmu');
+        $this->get('/shop')->assertRedirect(route('login'));
+    }
+
+    public function test_admin_cannot_access_customer_catalog(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->get('/shop')->assertForbidden();
+    }
+
+    public function test_cancelling_an_order_restores_stock_only_once(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $customer = User::factory()->create();
+        $category = Category::firstOrCreate(['slug' => 'channa'], ['name' => 'Channa']);
+        $product = Product::create([
+            'category_id' => $category->id,
+            'name' => 'Channa Demo',
+            'slug' => 'channa-demo',
+            'description' => 'Ikan demo untuk pengujian.',
+            'price' => 100000,
+            'stock' => 3,
+            'aggressiveness' => 'medium',
+        ]);
+        $order = Order::create([
+            'order_number' => 'PF-TEST-001',
+            'user_id' => $customer->id,
+            'total' => 200000,
+            'status' => 'menunggu_pengiriman',
+            'payment_status' => 'berhasil',
+            'shipping_address' => 'Jalan Ikan Nomor 10, Kota Bandung',
+            'phone' => '08123456789',
+            'courier' => 'Ojek Online Instan',
+        ]);
+        $order->items()->create(['product_id' => $product->id, 'product_name' => $product->name, 'quantity' => 2, 'price' => 100000]);
+
+        $this->actingAs($admin)->patch(route('admin.orders.update', $order), ['status' => 'dibatalkan'])->assertRedirect();
+        $this->patch(route('admin.orders.update', $order), ['status' => 'dibatalkan'])->assertRedirect();
+
+        $this->assertSame(5, $product->fresh()->stock);
+    }
+
+    public function test_admin_order_status_changes_follow_the_shipping_flow_and_show_product_names(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $customer = User::factory()->create();
+        $category = Category::create(['name' => 'Feature Test Cichlid', 'slug' => 'feature-test-cichlid']);
+        $product = Product::create([
+            'category_id' => $category->id,
+            'name' => 'Peacock Bass Blue Azul',
+            'slug' => 'peacock-bass-blue-azul',
+            'description' => 'Peacock bass pilihan untuk pengujian.',
+            'price' => 250000,
+            'stock' => 4,
+            'aggressiveness' => 'high',
+        ]);
+        $order = Order::create([
+            'order_number' => 'PF-TEST-002',
+            'user_id' => $customer->id,
+            'total' => 250000,
+            'status' => 'menunggu_pengiriman',
+            'payment_proof' => 'payment-proofs/bukti-demo.jpg',
+            'shipping_address' => 'Jalan Ikan Nomor 10, Kota Bandung',
+            'phone' => '08123456789',
+            'courier' => 'Ojek Online Instan',
+        ]);
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 1,
+            'price' => $product->price,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.orders'))
+            ->assertOk()
+            ->assertSee('No. PF-TEST-002')
+            ->assertSee('Peacock Bass Blue Azul')
+            ->assertSee('Status pengiriman')
+            ->assertSee('Menunggu pengiriman')
+            ->assertSee('value="terkirim"', false)
+            ->assertSee('disabled>Terkirim', false)
+            ->assertDontSee('Hubungi kami');
+
+        $this->patch(route('admin.orders.update', $order), ['status' => 'terkirim'])
+            ->assertRedirect()
+            ->assertSessionHasErrors('status');
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'menunggu_pengiriman']);
+
+        $this->patch(route('admin.orders.update', $order), ['status' => 'terkirim'])
+            ->assertRedirect()
+            ->assertSessionHasErrors('status');
+        $this->patch(route('admin.orders.update', $order), [
+            'payment_status' => 'berhasil',
+            'status' => 'terkirim',
+        ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Status pembayaran atau pengiriman berhasil diperbarui.');
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'terkirim', 'payment_status' => 'berhasil']);
+
+        $orderWithoutProof = Order::create([
+            'order_number' => 'PF-TEST-003',
+            'user_id' => $customer->id,
+            'total' => 100000,
+            'status' => 'menunggu_pengiriman',
+            'shipping_address' => 'Jalan Ikan Nomor 10, Kota Bandung',
+            'phone' => '08123456789',
+            'courier' => 'Ojek Online Instan',
+        ]);
+        $this->patch(route('admin.orders.update', $orderWithoutProof), ['payment_status' => 'berhasil'])
+            ->assertRedirect()
+            ->assertSessionHasErrors('payment_status');
+        $this->assertDatabaseHas('orders', ['id' => $orderWithoutProof->id, 'payment_status' => 'menunggu_pembayaran']);
+    }
+
+    public function test_admin_can_monitor_registered_users_and_customer_cart_has_plus_minus_controls(): void
+    {
+        $admin = User::factory()->create(['name' => 'Admin Tunggal', 'role' => 'admin']);
+        $customer = User::factory()->create([
+            'name' => 'Pelanggan Terdaftar',
+            'email' => 'terdaftar@example.test',
+            'role' => 'customer',
+        ]);
+        $this->actingAs($admin)
+            ->get(route('admin.users'))
+            ->assertOk()
+            ->assertSee('Role Admin')
+            ->assertSee('Role Customer')
+            ->assertSee('Admin Tunggal')
+            ->assertSee('terdaftar@example.test');
+
+        $category = Category::firstOrCreate(['slug' => 'quantity-test'], ['name' => 'Quantity Test']);
+        $product = Product::create([
+            'category_id' => $category->id,
+            'name' => 'Ikan Jumlah',
+            'slug' => 'ikan-jumlah',
+            'description' => 'Produk untuk menguji kontrol jumlah keranjang.',
+            'price' => 1500000,
+            'stock' => 4,
+            'aggressiveness' => 'medium',
+        ]);
+        $cart = $customer->cartItems()->create(['product_id' => $product->id, 'quantity' => 2]);
+
+        $this->actingAs($customer)
+            ->get(route('cart.index'))
+            ->assertOk()
+            ->assertSee('Tambah jumlah Ikan Jumlah')
+            ->assertSee('Kurangi jumlah Ikan Jumlah')
+            ->assertDontSee('↻');
+
+        $this->patch(route('cart.update', $cart), ['quantity' => 3])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Jumlah keranjang diperbarui.');
+        $this->assertDatabaseHas('carts', ['id' => $cart->id, 'quantity' => 3]);
+        $this->patch(route('cart.update', $cart), ['quantity' => 2])->assertRedirect();
+        $this->assertDatabaseHas('carts', ['id' => $cart->id, 'quantity' => 2]);
+    }
+
+    public function test_customer_can_update_profile_and_checkout_with_admin_payment_details(): void
+    {
+        Storage::fake('public');
+        $customer = User::factory()->create([
+            'name' => 'Nama Lama',
+            'email' => 'lama@example.test',
+            'role' => 'customer',
+        ]);
+        $this->actingAs($customer)->patch(route('profile.update'), [
+            'name' => 'Nama Lengkap',
+            'nickname' => 'Panggilan',
+            'alamat' => 'Jalan Sungai Amazon Nomor 12, Kota Bogor',
+            'email' => 'baru@example.test',
+            'no_hp' => '081234567890',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', [
+            'id' => $customer->id,
+            'name' => 'Nama Lengkap',
+            'nickname' => 'Panggilan',
+            'email' => 'baru@example.test',
+            'no_hp' => '081234567890',
+        ]);
+
+        StoreSetting::current()->update([
+            'bank_name' => 'Bank Contoh',
+            'account_number' => '1234567890',
+            'account_holder' => 'AmisBanget',
+        ]);
+        $category = Category::firstOrCreate(['slug' => 'checkout-test'], ['name' => 'Checkout Test']);
+        $product = Product::create([
+            'category_id' => $category->id,
+            'name' => 'Ikan Checkout',
+            'slug' => 'ikan-checkout',
+            'description' => 'Produk untuk pengujian alur checkout.',
+            'price' => 1500000,
+            'stock' => 3,
+            'aggressiveness' => 'medium',
+        ]);
+        $customer->cartItems()->create(['product_id' => $product->id, 'quantity' => 1]);
+
+        $this->get(route('checkout'))
+            ->assertOk()
+            ->assertSee('Panggilan')
+            ->assertSee('Jalan Sungai Amazon Nomor 12, Kota Bogor');
+
+        $this->post(route('checkout.payment'), [
+            'recipient_name' => 'Penerima Pesanan',
+            'shipping_address' => 'Alamat tujuan lengkap nomor 55, Kota Bogor',
+            'phone' => '081234567890',
+            'courier' => 'Ojek Online Instan',
+        ])->assertRedirect(route('checkout.payment.show'));
+
+        $this->get(route('checkout.payment.show'))
+            ->assertOk()
+            ->assertSee('Bank Contoh')
+            ->assertSee('1234567890')
+            ->assertSee('AmisBanget');
+
+        $this->post(route('checkout.store'), [
+            'payment_proof' => UploadedFile::fake()->image('bukti.jpg'),
+        ])->assertRedirect();
+
+        $order = Order::query()->latest('id')->firstOrFail();
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'recipient_name' => 'Penerima Pesanan',
+            'payment_status' => 'menunggu_pembayaran',
+            'status' => 'menunggu_pengiriman',
+            'shipping_address' => 'Alamat tujuan lengkap nomor 55, Kota Bogor',
+        ]);
+        $this->assertSame(2, $product->fresh()->stock);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->get(route('admin.settings'))
+            ->assertOk()
+            ->assertSee('Rekening pembayaran');
+        $this->put(route('admin.settings.update'), [
+            'bank_name' => 'Bank Contoh',
+            'account_number' => '1234567890',
+            'account_holder' => 'AmisBanget',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('store_settings', [
+            'bank_name' => 'Bank Contoh',
+            'account_number' => '1234567890',
+            'account_holder' => 'AmisBanget',
+        ]);
+        $this->actingAs($admin)->patch(route('admin.orders.update', $order), [
+            'payment_status' => 'berhasil',
+            'status' => 'terkirim',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'payment_status' => 'berhasil',
+            'status' => 'terkirim',
+        ]);
+        $this->actingAs($customer)
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Pengiriman: Terkirim')
+            ->assertSee('Pembayaran: Berhasil');
+    }
+
+    public function test_demo_catalog_uses_the_requested_fish_names_and_photos(): void
+    {
+        $this->seed();
+
+        $this->assertDatabaseHas('products', [
+            'slug' => 'black-diamond-stingray',
+            'image' => 'images/products/black-diamond-stingray.webp',
+        ]);
+        $this->assertDatabaseHas('products', [
+            'slug' => 'peacock-bass-blue-azul',
+            'image' => 'images/products/peacock-bass-blue-azul.webp',
+        ]);
+        $this->assertDatabaseHas('products', [
+            'slug' => 'payara-armatus',
+            'image' => 'images/products/payara-armatus.webp',
+        ]);
+        $this->assertDatabaseHas('products', ['slug' => 'peacock-bass-fogo']);
+
+        foreach ([
+            'giant-snakehead',
+            'african-tigerfish',
+            'wolf-fish-aimara',
+            'alligator-gar',
+            'red-bellied-piranha',
+            'black-piranha',
+            'freshwater-barracuda',
+            'african-pike',
+            'helicopter-catfish',
+            'goliath-tigerfish',
+        ] as $slug) {
+            $this->assertDatabaseHas('products', [
+                'slug' => $slug,
+                'image' => 'images/products/'.$slug.'.webp',
+            ]);
+        }
+
+        foreach ([
+            'peacock-bass-blue-azul' => 1250000,
+            'peacock-bass-monoculus' => 1200000,
+            'payara-armatus' => 12000000,
+            'peacock-bass-fogo' => 10000000,
+            'giant-snakehead' => 2000000,
+            'wolf-fish-aimara' => 2500000,
+            'alligator-gar' => 1500000,
+            'red-bellied-piranha' => 10000000,
+            'black-piranha' => 12000000,
+            'freshwater-barracuda' => 1200000,
+            'african-pike' => 10000000,
+            'helicopter-catfish' => 1000000,
+        ] as $slug => $price) {
+            $this->assertDatabaseHas('products', ['slug' => $slug, 'price' => $price]);
+        }
+
+        foreach ([
+            'black-diamond-stingray' => 15000000,
+            'super-red-arowana' => 20000000,
+            'african-tigerfish' => 15000000,
+            'goliath-tigerfish' => 20000000,
+        ] as $slug => $price) {
+            $this->assertDatabaseHas('products', ['slug' => $slug, 'price' => $price]);
+        }
+
+        $this->assertSame(0, Product::where('price', '<', 1000000)->count());
+    }
+
+    public function test_uploaded_product_and_payment_images_use_the_public_storage_url(): void
+    {
+        Storage::fake('public');
+        config(['filesystems.disks.public.url' => 'https://storage.example.test/amisbanget']);
+        Storage::forgetDisk('public');
+
+        $product = new Product(['image' => 'products/ikan.webp']);
+        $order = new Order(['payment_proof' => 'payment-proofs/bukti.jpg']);
+
+        $this->assertSame(
+            'https://storage.example.test/amisbanget/products/ikan.webp',
+            $product->image_url
+        );
+        $this->assertSame(
+            'https://storage.example.test/amisbanget/payment-proofs/bukti.jpg',
+            $order->payment_proof_url
+        );
+    }
+}
