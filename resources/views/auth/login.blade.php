@@ -14,12 +14,13 @@
     </section>
     <section class="auth-form">
         <div class="eyebrow">SELAMAT DATANG KEMBALI</div><h1>Masuk ke akunmu</h1><p class="muted">Lanjutkan petualangan bersama ikan predator pilihan.</p>
+        @if(request()->query('session') === 'expired')<div class="alert alert-error" role="alert">Sesi formulir telah kedaluwarsa. Silakan masuk kembali.</div>@endif
         @if($errors->any())<div class="alert alert-error">{{ $errors->first() }}</div>@endif
-        <form method="POST" action="{{ route('login.store') }}">@csrf
+        <form method="POST" action="{{ route('login.store') }}" data-single-submit>@csrf
             <div class="form-group"><label class="field-label" for="email">Alamat email</label><input class="field" id="email" name="email" type="email" value="{{ old('email') }}" placeholder="nama@email.com" autocomplete="email" required autofocus></div>
             <div class="form-group"><label class="field-label" for="password">Kata sandi</label><input class="field" id="password" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" required></div>
             <label style="display:flex;align-items:center;gap:8px;color:#788071;font-size:12px;margin:0 0 22px"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label>
-            <button class="btn" type="submit" style="width:100%;padding:13px">Masuk ke akun <span>→</span></button>
+            <button class="btn" type="submit" data-pending-label="Memproses..." style="width:100%;padding:13px">Masuk ke akun <span>→</span></button>
         </form>
         <p class="muted" style="text-align:center;margin-top:22px">Belum punya akun? <a class="link" href="{{ route('register') }}">Daftar sekarang</a></p>
         <p style="font-size:10px;color:#9da398;text-align:center;margin-top:37px">Demo admin: admin@predatorfish.com · password</p>

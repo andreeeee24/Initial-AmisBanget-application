@@ -40,6 +40,29 @@ class ExampleTest extends TestCase
             ->assertSee('https://localhost/images/fish-skeleton.jpeg');
     }
 
+    public function test_expired_login_session_redirects_to_a_fresh_login_form(): void
+    {
+        $this->app->detectEnvironment(fn () => 'production');
+
+        $this->post('/login', [
+            'email' => 'admin@predatorfish.com',
+            'password' => 'password',
+        ])->assertRedirect(route('login', ['session' => 'expired']));
+
+        $this->get(route('login', ['session' => 'expired']))
+            ->assertOk()
+            ->assertSee('Sesi formulir telah kedaluwarsa. Silakan masuk kembali.');
+    }
+
+    public function test_expired_logout_session_redirects_to_a_fresh_login_form(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->app->detectEnvironment(fn () => 'production');
+
+        $this->post('/logout')
+            ->assertRedirect(route('login', ['session' => 'expired']));
+    }
+
     public function test_seeded_admin_can_log_in_and_is_limited_to_admin_routes(): void
     {
         $this->seed(DatabaseSeeder::class);

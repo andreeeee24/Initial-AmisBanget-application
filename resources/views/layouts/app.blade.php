@@ -54,7 +54,7 @@
                         <div class="profile-popover-name">{{ auth()->user()->name }}</div>
                         <div class="muted">{{ auth()->user()->email }}</div>
                         <a class="profile-menu-link" href="{{ route('profile.edit') }}">Edit profil</a>
-                        <form method="POST" action="{{ route('logout') }}">@csrf<button class="profile-menu-link profile-logout" type="submit">Keluar</button></form>
+                        <form method="POST" action="{{ route('logout') }}" data-single-submit>@csrf<button class="profile-menu-link profile-logout" type="submit" data-pending-label="Keluar...">Keluar</button></form>
                     </div>
                 </details>
             </div>
