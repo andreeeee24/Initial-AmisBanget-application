@@ -29,4 +29,23 @@
         </div>
         <button class="btn" type="submit">Simpan profil</button>
     </form>
+
+    <form method="POST" action="{{ route('profile.password.update') }}" class="card" style="max-width:720px;padding:24px;margin-top:22px">
+        @csrf @method('PATCH')
+        <h2 style="margin-top:0">Ganti kata sandi</h2>
+        <p class="muted">Gunakan kata sandi baru minimal 12 karakter.</p>
+        <div class="form-group">
+            <label class="field-label" for="current_password">Kata sandi saat ini</label>
+            <input class="field" id="current_password" type="password" name="current_password" autocomplete="current-password" required>
+        </div>
+        <div class="form-group">
+            <label class="field-label" for="password">Kata sandi baru</label>
+            <input class="field" id="password" type="password" name="password" autocomplete="new-password" minlength="12" required>
+        </div>
+        <div class="form-group">
+            <label class="field-label" for="password_confirmation">Konfirmasi kata sandi baru</label>
+            <input class="field" id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" minlength="12" required>
+        </div>
+        <button class="btn" type="submit">Perbarui kata sandi</button>
+    </form>
 @endsection

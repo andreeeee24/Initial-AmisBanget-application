@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\StoreSetting;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -286,6 +287,29 @@ class ExampleTest extends TestCase
             ->assertOk()
             ->assertSee('Pengiriman: Terkirim')
             ->assertSee('Pembayaran: Berhasil');
+    }
+
+    public function test_authenticated_user_can_change_password_after_verifying_current_password(): void
+    {
+        $user = User::factory()->create(['password' => 'password']);
+
+        $this->actingAs($user)->patch(route('profile.password.update'), [
+            'current_password' => 'password',
+            'password' => 'A much stronger password 2026!',
+            'password_confirmation' => 'A much stronger password 2026!',
+        ])->assertRedirect()
+            ->assertSessionHas('success', 'Kata sandi berhasil diperbarui.');
+
+        $this->assertTrue(Hash::check('A much stronger password 2026!', $user->fresh()->password));
+
+        $this->patch(route('profile.password.update'), [
+            'current_password' => 'wrong-password',
+            'password' => 'Another secure password 2026!',
+            'password_confirmation' => 'Another secure password 2026!',
+        ])->assertRedirect()
+            ->assertSessionHasErrors('current_password');
+
+        $this->assertTrue(Hash::check('A much stronger password 2026!', $user->fresh()->password));
     }
 
     public function test_demo_catalog_uses_the_requested_fish_names_and_photos(): void
