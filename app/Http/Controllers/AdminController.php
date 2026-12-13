@@ -209,7 +209,7 @@ class AdminController extends Controller
             'food' => ['nullable', 'string', 'max:150'],
             'aggressiveness' => ['required', Rule::in(['low', 'medium', 'high'])],
             'doa_policy' => ['nullable', 'string', 'max:1500'],
-            'image' => ['nullable', 'image', 'max:5120'],
+            'image' => ['nullable', 'image', 'max:4096'],
             'is_featured' => ['nullable', 'boolean'],
         ]);
         $data['is_featured'] = $request->boolean('is_featured');

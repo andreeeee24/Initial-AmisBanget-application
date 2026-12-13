@@ -21,7 +21,7 @@
             <div class="form-group" style="margin:20px 0 0">
                 <label class="field-label" for="payment_proof">Unggah bukti transfer</label>
                 <input class="field" id="payment_proof" type="file" name="payment_proof" accept="image/*" required>
-                <small class="muted">Format JPG/PNG/WebP, maksimal 5 MB.</small>
+                <small class="muted">Format JPG/PNG/WebP, maksimal 4 MB.</small>
             </div>
             <a class="link" style="display:inline-block;margin-top:18px" href="{{ route('checkout') }}">← Kembali ke pengiriman</a>
         </div>

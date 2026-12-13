@@ -32,6 +32,8 @@ RUN apt-get update \
     && a2enmod headers rewrite \
     && rm -rf /var/lib/apt/lists/*
 
+COPY public/.user.ini /usr/local/etc/php/conf.d/uploads.ini
+
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
     APP_ENV=production \
     APP_DEBUG=false \

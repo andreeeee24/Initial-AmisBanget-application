@@ -144,7 +144,7 @@ class ShopController extends Controller
         }
 
         $data = $request->validate([
-            'payment_proof' => ['required', 'image', 'max:5120'],
+            'payment_proof' => ['required', 'image', 'max:4096'],
         ]);
         $shipping = $request->session()->get('checkout.shipping');
 

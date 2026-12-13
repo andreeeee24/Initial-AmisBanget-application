@@ -414,6 +414,53 @@ class ExampleTest extends TestCase
             ->assertSee('Pembayaran: Berhasil');
     }
 
+    public function test_customer_cannot_upload_payment_proof_over_four_megabytes(): void
+    {
+        StoreSetting::current()->update([
+            'bank_name' => 'Bank Contoh',
+            'account_number' => '1234567890',
+            'account_holder' => 'AmisBanget',
+        ]);
+        $customer = User::factory()->create(['role' => 'customer']);
+
+        $this->actingAs($customer)
+            ->withSession(['checkout.shipping' => []])
+            ->post(route('checkout.store'), [
+                'payment_proof' => UploadedFile::fake()->image('bukti.jpg')->size(4097),
+            ])
+            ->assertSessionHasErrors('payment_proof');
+    }
+
+    public function test_admin_can_upload_product_photo_within_limit_and_oversized_photos_are_rejected(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $category = Category::create(['name' => 'Kategori Upload', 'slug' => 'kategori-upload']);
+
+        $this->actingAs($admin)->post(route('admin.products.store'), [
+            'name' => 'Ikan Uji Upload',
+            'category_id' => $category->id,
+            'description' => 'Produk untuk menguji penyimpanan foto ikan.',
+            'price' => 150000,
+            'stock' => 2,
+            'aggressiveness' => 'medium',
+            'image' => UploadedFile::fake()->image('ikan.jpg'),
+        ])->assertRedirect(route('admin.products'));
+
+        $product = Product::where('slug', 'ikan-uji-upload')->firstOrFail();
+        Storage::disk('public')->assertExists($product->image);
+
+        $this->post(route('admin.products.store'), [
+            'name' => 'Ikan Uji Upload Besar',
+            'category_id' => $category->id,
+            'description' => 'Produk untuk menguji batas ukuran foto ikan.',
+            'price' => 150000,
+            'stock' => 2,
+            'aggressiveness' => 'medium',
+            'image' => UploadedFile::fake()->image('ikan-besar.jpg')->size(4097),
+        ])->assertSessionHasErrors('image');
+    }
+
     public function test_authenticated_user_can_change_password_after_verifying_current_password(): void
     {
         $user = User::factory()->create(['password' => 'password']);
