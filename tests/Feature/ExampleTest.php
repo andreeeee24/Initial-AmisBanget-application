@@ -2,13 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\StoreSetting;
-use Illuminate\Http\UploadedFile;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -27,6 +27,16 @@ class ExampleTest extends TestCase
     {
         $this->get('/')->assertOk()->assertSee('Masuk ke akunmu');
         $this->get('/shop')->assertRedirect(route('login'));
+    }
+
+    public function test_asset_urls_respect_the_forwarded_https_scheme(): void
+    {
+        $this->withServerVariables([
+            'REMOTE_ADDR' => '127.0.0.1',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+        ])->get('/')
+            ->assertOk()
+            ->assertSee('https://localhost/images/fish-skeleton.jpeg');
     }
 
     public function test_admin_cannot_access_customer_catalog(): void
