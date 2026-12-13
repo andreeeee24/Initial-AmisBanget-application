@@ -12,7 +12,7 @@
 <body>
 @php($isAdmin = auth()->user()->role === 'admin')
 <div class="app-shell">
-    <aside class="sidebar">
+    <aside class="sidebar" id="app-sidebar" aria-label="Navigasi utama">
         <a class="brand" href="{{ $isAdmin ? route('admin.dashboard') : route('shop.index') }}">
             <img class="brand-mark" src="{{ asset('images/fish-skeleton.jpeg') }}" alt=""><span>AmisBanget</span>
         </a>
@@ -37,8 +37,12 @@
             <div class="side-note"><strong>Rawat dengan percaya diri</strong><br>Setiap ikan kami dikirim dengan perhatian khusus.</div>
         </div>
     </aside>
+    <button class="sidebar-overlay" type="button" aria-label="Tutup menu" data-sidebar-overlay></button>
     <main class="main-area">
         <header class="topbar">
+            <button class="menu-toggle" type="button" aria-label="Buka menu" aria-controls="app-sidebar" aria-expanded="false" data-menu-toggle>
+                <span class="menu-toggle-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+            </button>
             <div class="topbar-title">@yield('page-title', config('app.name'))</div>
             <div class="topbar-actions">
                 @unless($isAdmin)
@@ -67,21 +71,5 @@
         </section>
     </main>
 </div>
-<nav class="mobile-nav">
-    @if($isAdmin)
-        <a class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span>◫</span>Ringkasan</a>
-        <a class="{{ request()->routeIs('admin.products*') ? 'active' : '' }}" href="{{ route('admin.products') }}"><span>◉</span>Produk</a>
-        <a class="{{ request()->routeIs('admin.categories') ? 'active' : '' }}" href="{{ route('admin.categories') }}"><span>◈</span>Kategori</a>
-        <a class="{{ request()->routeIs('admin.orders') ? 'active' : '' }}" href="{{ route('admin.orders') }}"><span>▤</span>Pesanan</a>
-        <a class="{{ request()->routeIs('admin.settings') ? 'active' : '' }}" href="{{ route('admin.settings') }}"><span>⚙</span>Rekening</a>
-        <a class="{{ request()->routeIs('admin.users') ? 'active' : '' }}" href="{{ route('admin.users') }}"><span>♙</span>Users</a>
-    @else
-        <a class="{{ request()->routeIs('shop.*') ? 'active' : '' }}" href="{{ route('shop.index') }}"><span>⌂</span>Beranda</a>
-        <a class="{{ request()->routeIs('cart.*') ? 'active' : '' }}" href="{{ route('cart.index') }}"><span>▢</span>Keranjang</a>
-        <a class="{{ request()->routeIs('orders.*') ? 'active' : '' }}" href="{{ route('orders.index') }}"><span>▤</span>Pesanan</a>
-        <a href="https://wa.me/62895360171093"><span>♡</span>WhatsApp</a>
-    @endif
-
-</nav>
 </body>
 </html>

@@ -76,7 +76,11 @@ class ExampleTest extends TestCase
 
         $this->assertAuthenticatedAs($admin);
         $this->get('/dashboard')->assertRedirect(route('admin.dashboard'));
-        $this->get('/admin')->assertOk();
+        $this->get('/admin')
+            ->assertOk()
+            ->assertSee('data-menu-toggle', false)
+            ->assertSee(route('admin.products'))
+            ->assertDontSee(route('shop.index'));
         $this->get('/shop')->assertForbidden();
     }
 
@@ -141,7 +145,12 @@ class ExampleTest extends TestCase
 
         $this->assertAuthenticatedAs($customer);
         $this->get('/dashboard')->assertRedirect(route('shop.index'));
-        $this->get('/shop')->assertOk();
+        $this->get('/shop')
+            ->assertOk()
+            ->assertSee('data-menu-toggle', false)
+            ->assertSee(route('shop.index'))
+            ->assertSee(route('cart.index'))
+            ->assertDontSee(route('admin.dashboard'));
         $this->get('/admin')->assertForbidden();
     }
 
