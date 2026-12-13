@@ -112,6 +112,7 @@ DB_PORT=3306
 DB_DATABASE=...
 DB_USERNAME=...
 DB_PASSWORD=...
+MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt
 SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=sync
@@ -126,6 +127,8 @@ AWS_BUCKET=...
 AWS_ENDPOINT=...
 AWS_USE_PATH_STYLE_ENDPOINT=false
 ```
+
+For TiDB Cloud Starter/Essential public connections, TLS is required. The Vercel container includes Debian's CA bundle at `/etc/ssl/certs/ca-certificates.crt`; set `MYSQL_ATTR_SSL_CA` to that path.
 
 Untuk layanan S3-compatible seperti Cloudflare R2, gunakan endpoint dan URL publik yang diberikan penyedia. `AWS_BUCKET` harus menunjuk ke bucket foto produk yang publik; `PRIVATE_AWS_BUCKET` harus bucket terpisah yang privat dan tidak memiliki akses baca publik. Kredensial `AWS_*` digunakan untuk keduanya secara default, dan bisa dioverride dengan `PRIVATE_AWS_*` jika perlu. Aplikasi hanya menyajikan bukti transfer melalui route terautentikasi kepada pemilik pesanan atau admin. Jangan masukkan kredensial ke Git atau file `.env` yang di-commit. Gunakan `PUBLIC_DISK_URL` sebagai URL yang dapat diakses browser; endpoint S3 untuk koneksi API bisa berbeda.
 
