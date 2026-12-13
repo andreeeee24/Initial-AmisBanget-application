@@ -80,6 +80,54 @@ class ExampleTest extends TestCase
         $this->get('/shop')->assertForbidden();
     }
 
+    public function test_admin_dashboard_aggregates_revenue_orders_and_product_stats(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $customer = User::factory()->create();
+        $category = Category::create(['name' => 'Dashboard Metrics', 'slug' => 'dashboard-metrics']);
+        $existingRevenue = Order::where('payment_status', 'berhasil')->where('status', 'terkirim')->sum('total');
+        $existingNewOrders = Order::where('payment_status', 'menunggu_pembayaran')->count();
+        $existingStock = Product::sum('stock');
+        $existingProductCount = Product::count();
+        Product::create([
+            'category_id' => $category->id,
+            'name' => 'Dashboard Metrics Fish',
+            'slug' => 'dashboard-metrics-fish',
+            'description' => 'Produk untuk menguji ringkasan dashboard.',
+            'price' => 150000,
+            'stock' => 7,
+            'aggressiveness' => 'medium',
+        ]);
+        Order::create([
+            'order_number' => 'PF-DASH-PAID',
+            'user_id' => $customer->id,
+            'total' => 250000,
+            'status' => 'terkirim',
+            'payment_status' => 'berhasil',
+            'shipping_address' => 'Jalan Ikan Nomor 10, Kota Bandung',
+            'phone' => '08123456789',
+            'courier' => 'Ojek Online Instan',
+        ]);
+        Order::create([
+            'order_number' => 'PF-DASH-PENDING',
+            'user_id' => $customer->id,
+            'total' => 90000,
+            'status' => 'menunggu_pengiriman',
+            'payment_status' => 'menunggu_pembayaran',
+            'shipping_address' => 'Jalan Ikan Nomor 10, Kota Bandung',
+            'phone' => '08123456789',
+            'courier' => 'Ojek Online Instan',
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/admin')
+            ->assertOk()
+            ->assertViewHas('revenue', fn ($value) => (int) $value === $existingRevenue + 250000)
+            ->assertViewHas('newOrders', fn ($value) => (int) $value === $existingNewOrders + 1)
+            ->assertViewHas('stock', fn ($value) => (int) $value === $existingStock + 7)
+            ->assertViewHas('productsCount', fn ($value) => (int) $value === $existingProductCount + 1);
+    }
+
     public function test_seeded_customer_can_log_in_and_is_limited_to_customer_routes(): void
     {
         $this->seed(DatabaseSeeder::class);

@@ -9,8 +9,8 @@ use App\Models\StoreSetting;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -20,11 +20,19 @@ class AdminController extends Controller
 {
     public function dashboard(): View
     {
+        $stats = DB::query()->selectRaw(
+            'COALESCE((SELECT SUM(total) FROM orders WHERE payment_status = ? AND status = ?), 0) as revenue,
+            (SELECT COUNT(*) FROM orders WHERE payment_status = ?) as new_orders,
+            COALESCE((SELECT SUM(stock) FROM products), 0) as stock,
+            (SELECT COUNT(*) FROM products) as products_count',
+            ['berhasil', 'terkirim', 'menunggu_pembayaran']
+        )->first();
+
         return view('admin.dashboard', [
-            'revenue' => Order::where('payment_status', 'berhasil')->where('status', 'terkirim')->sum('total'),
-            'newOrders' => Order::where('payment_status', 'menunggu_pembayaran')->count(),
-            'stock' => Product::sum('stock'),
-            'productsCount' => Product::count(),
+            'revenue' => $stats->revenue,
+            'newOrders' => $stats->new_orders,
+            'stock' => $stats->stock,
+            'productsCount' => $stats->products_count,
             'latestOrders' => Order::with(['user', 'items'])->latest()->take(6)->get(),
         ]);
     }
@@ -36,7 +44,7 @@ class AdminController extends Controller
 
     public function createProduct(): View
     {
-        return view('admin.products.form', ['product' => new Product(), 'categories' => Category::orderBy('name')->get()]);
+        return view('admin.products.form', ['product' => new Product, 'categories' => Category::orderBy('name')->get()]);
     }
 
     public function storeProduct(Request $request): RedirectResponse
@@ -149,7 +157,7 @@ class AdminController extends Controller
                 ]);
             }
 
-            if (isset($data['status']) && !in_array($data['status'], $lockedOrder->adminStatusOptions($data['payment_status'] ?? null), true)) {
+            if (isset($data['status']) && ! in_array($data['status'], $lockedOrder->adminStatusOptions($data['payment_status'] ?? null), true)) {
                 throw ValidationException::withMessages([
                     'status' => 'Status pesanan harus mengikuti alur pembayaran dan pengiriman.',
                 ]);
