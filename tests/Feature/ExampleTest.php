@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -37,6 +38,40 @@ class ExampleTest extends TestCase
         ])->get('/')
             ->assertOk()
             ->assertSee('https://localhost/images/fish-skeleton.jpeg');
+    }
+
+    public function test_seeded_admin_can_log_in_and_is_limited_to_admin_routes(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('email', 'admin@predatorfish.com')->firstOrFail();
+
+        $this->post('/login', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($admin);
+        $this->get('/dashboard')->assertRedirect(route('admin.dashboard'));
+        $this->get('/admin')->assertOk();
+        $this->get('/shop')->assertForbidden();
+    }
+
+    public function test_seeded_customer_can_log_in_and_is_limited_to_customer_routes(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $customer = User::where('email', 'customer@predatorfish.com')->firstOrFail();
+
+        $this->post('/login', [
+            'email' => $customer->email,
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($customer);
+        $this->get('/dashboard')->assertRedirect(route('shop.index'));
+        $this->get('/shop')->assertOk();
+        $this->get('/admin')->assertForbidden();
     }
 
     public function test_admin_cannot_access_customer_catalog(): void
