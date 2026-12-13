@@ -185,7 +185,7 @@ class ExampleTest extends TestCase
 
     public function test_customer_can_update_profile_and_checkout_with_admin_payment_details(): void
     {
-        Storage::fake('public');
+        Storage::fake('private');
         $customer = User::factory()->create([
             'name' => 'Nama Lama',
             'email' => 'lama@example.test',
@@ -253,6 +253,8 @@ class ExampleTest extends TestCase
             'status' => 'menunggu_pengiriman',
             'shipping_address' => 'Alamat tujuan lengkap nomor 55, Kota Bogor',
         ]);
+        Storage::disk('private')->assertExists($order->payment_proof);
+        Storage::disk('public')->assertMissing($order->payment_proof);
         $this->assertSame(2, $product->fresh()->stock);
 
         $admin = User::factory()->create(['role' => 'admin']);
@@ -351,22 +353,62 @@ class ExampleTest extends TestCase
         $this->assertSame(0, Product::where('price', '<', 1000000)->count());
     }
 
-    public function test_uploaded_product_and_payment_images_use_the_public_storage_url(): void
+    public function test_uploaded_product_images_use_the_public_storage_url(): void
     {
         Storage::fake('public');
         config(['filesystems.disks.public.url' => 'https://storage.example.test/amisbanget']);
         Storage::forgetDisk('public');
 
         $product = new Product(['image' => 'products/ikan.webp']);
-        $order = new Order(['payment_proof' => 'payment-proofs/bukti.jpg']);
 
         $this->assertSame(
             'https://storage.example.test/amisbanget/products/ikan.webp',
             $product->image_url
         );
-        $this->assertSame(
-            'https://storage.example.test/amisbanget/payment-proofs/bukti.jpg',
-            $order->payment_proof_url
-        );
+    }
+
+    public function test_payment_proofs_are_available_only_to_the_order_owner_and_admin(): void
+    {
+        Storage::fake('private');
+        $owner = User::factory()->create();
+        $otherCustomer = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $proofPath = UploadedFile::fake()->image('bukti.jpg')->store('payment-proofs', 'private');
+        $order = Order::create([
+            'order_number' => 'PF-PRIVATE-001',
+            'user_id' => $owner->id,
+            'total' => 1000000,
+            'status' => 'menunggu_pengiriman',
+            'payment_proof' => $proofPath,
+            'shipping_address' => 'Jalan Sungai Amazon Nomor 12, Kota Bogor',
+            'phone' => '08******',
+            'courier' => 'Ojek Online Instan',
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('orders.payment-proof', $order))
+            ->assertOk();
+        $this->actingAs($otherCustomer)
+            ->get(route('orders.payment-proof', $order))
+            ->assertNotFound();
+        $this->actingAs($admin)
+            ->get(route('orders.payment-proof', $order))
+            ->assertOk();
+
+        $missingProofOrder = Order::create([
+            'order_number' => 'PF-PRIVATE-002',
+            'user_id' => $owner->id,
+            'total' => 1000000,
+            'status' => 'menunggu_pengiriman',
+            'payment_proof' => 'payment-proofs/missing.jpg',
+            'shipping_address' => 'Jalan Sungai Amazon Nomor 12, Kota Bogor',
+            'phone' => '08******',
+            'courier' => 'Ojek Online Instan',
+        ]);
+        $this->actingAs($owner)
+            ->get(route('orders.payment-proof', $missingProofOrder))
+            ->assertNotFound();
+
+        $this->assertSame(route('orders.payment-proof', $order), $order->payment_proof_url);
     }
 }

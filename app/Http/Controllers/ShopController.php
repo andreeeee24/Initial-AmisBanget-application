@@ -10,10 +10,12 @@ use App\Models\StoreSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ShopController extends Controller
 {
@@ -168,7 +170,7 @@ class ShopController extends Controller
                 'shipping_address' => $shipping['shipping_address'],
                 'phone' => $shipping['phone'],
                 'courier' => $shipping['courier'],
-                'payment_proof' => $data['payment_proof']->store('payment-proofs', 'public'),
+                'payment_proof' => $data['payment_proof']->store('payment-proofs', 'private'),
             ]);
 
             foreach ($cartItems as $item) {
@@ -203,6 +205,19 @@ class ShopController extends Controller
         abort_unless($order->user_id === $request->user()->id, 404);
 
         return view('shop.order-show', ['order' => $order->load(['items', 'user'])]);
+    }
+
+    public function paymentProof(Request $request, Order $order): StreamedResponse
+    {
+        $disk = Storage::disk('private');
+        abort_unless(
+            $order->payment_proof
+                && ($request->user()->role === 'admin' || $order->user_id === $request->user()->id)
+                && $disk->exists($order->payment_proof),
+            404
+        );
+
+        return $disk->response($order->payment_proof);
     }
 
 }

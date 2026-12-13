@@ -96,7 +96,7 @@ git push -u origin main
 ### Hubungkan Vercel
 
 1. Di Vercel pilih **Add New → Project**, impor repository GitHub, lalu pilih **Container** sebagai framework/runtime. Container Runtime Vercel saat ini berstatus Beta. File `Dockerfile.vercel` menyiapkan Laravel 12, Apache/PHP 8.3 pada port 80, dan aset Vite.
-2. Sebelum mengaktifkan traffic produksi, siapkan database MySQL eksternal yang bisa diakses publik dan bucket object storage S3-compatible. Disk lokal Vercel bersifat sementara; unggahan foto dan bukti pembayaran harus memakai bucket persisten.
+2. Sebelum mengaktifkan traffic produksi, siapkan database MySQL eksternal dan dua bucket object storage S3-compatible: satu bucket publik untuk foto produk dan satu bucket privat untuk bukti transfer. Disk lokal Vercel bersifat sementara; unggahan harus memakai bucket persisten.
 3. Isi Environment Variables di pengaturan proyek Vercel untuk **Production** dan **Preview**:
 
 ```dotenv
@@ -117,6 +117,8 @@ CACHE_STORE=database
 QUEUE_CONNECTION=sync
 PUBLIC_DISK_DRIVER=s3
 PUBLIC_DISK_URL=https://url-publik-bucket-anda
+PRIVATE_DISK_DRIVER=s3
+PRIVATE_AWS_BUCKET=nama-bucket-privat-bukti-transfer
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 AWS_DEFAULT_REGION=...
@@ -125,7 +127,7 @@ AWS_ENDPOINT=...
 AWS_USE_PATH_STYLE_ENDPOINT=false
 ```
 
-Untuk layanan S3-compatible seperti Cloudflare R2, gunakan endpoint dan URL publik yang diberikan penyedia. Jangan masukkan kredensial ke Git atau file `.env` yang di-commit. Gunakan `PUBLIC_DISK_URL` sebagai URL yang dapat diakses browser; endpoint S3 untuk koneksi API bisa berbeda.
+Untuk layanan S3-compatible seperti Cloudflare R2, gunakan endpoint dan URL publik yang diberikan penyedia. `AWS_BUCKET` harus menunjuk ke bucket foto produk yang publik; `PRIVATE_AWS_BUCKET` harus bucket terpisah yang privat dan tidak memiliki akses baca publik. Kredensial `AWS_*` digunakan untuk keduanya secara default, dan bisa dioverride dengan `PRIVATE_AWS_*` jika perlu. Aplikasi hanya menyajikan bukti transfer melalui route terautentikasi kepada pemilik pesanan atau admin. Jangan masukkan kredensial ke Git atau file `.env` yang di-commit. Gunakan `PUBLIC_DISK_URL` sebagai URL yang dapat diakses browser; endpoint S3 untuk koneksi API bisa berbeda.
 
 4. Jalankan migrasi database **sekali sebelum membuka website untuk pengguna** dari lingkungan tepercaya yang memiliki akses ke database produksi:
 

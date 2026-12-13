@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Storage;
 
 class Order extends Model
 {
@@ -44,7 +43,7 @@ class Order extends Model
     public function getPaymentProofUrlAttribute(): ?string
     {
         return $this->payment_proof
-            ? Storage::disk('public')->url($this->payment_proof)
+            ? route('orders.payment-proof', $this)
             : null;
     }
 }
